@@ -1,0 +1,53 @@
+server:
+  port: 8809
+
+spring:
+  application:
+    name: service-system
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+      config:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        file-extension: yml
+        import-check:
+          enabled: false
+        shared-configs:
+          - data-id: daijia-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:3306/daijia_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:1011}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 7
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+jwt:
+  secret: daijia-system-secret-key-for-jwt-2024-production
+  expiration: 86400000
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    com.daijia: debug

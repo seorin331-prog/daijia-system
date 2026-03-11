@@ -1,0 +1,46 @@
+server:
+  port: 8805
+
+spring:
+  application:
+    name: service-map
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusLanguageDriverAutoConfiguration
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+      config:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        file-extension: yml
+        import-check:
+          enabled: false
+        shared-configs:
+          - data-id: daijia-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 4
+
+tencent:
+  map:
+    key: ${TENCENT_MAP_KEY:BKKBZ-H356Q-IU45R-2XG6S-6LAT5-HABNF}
+    base-url: https://apis.map.qq.com/ws
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    com.daijia: debug

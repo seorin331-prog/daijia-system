@@ -1,0 +1,69 @@
+server:
+  port: 8808
+
+spring:
+  application:
+    name: service-dispatch
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusLanguageDriverAutoConfiguration
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+      config:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        file-extension: yml
+        import-check:
+          enabled: false
+        shared-configs:
+          - data-id: daijia-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+    openfeign:
+      circuitbreaker:
+        enabled: false
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 2
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: 5672
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
+    virtual-host: /
+
+# XXL-JOB
+xxl:
+  job:
+    admin:
+      addresses: ${XXL_JOB_ADMIN:http://127.0.0.1:8080/xxl-job-admin}
+    executor:
+      appname: service-dispatch-executor
+      port: 9908
+      logpath: /data/applogs/xxl-job/dispatch/
+      logretentiondays: 30
+    accessToken: ${XXL_JOB_TOKEN:daijia-xxl-job-token}
+
+# 订单服务地址（本地开发直连，绕过Docker DNS）
+order:
+  service:
+    url: http://localhost:8803
+
+# 调度配置
+dispatch:
+  nearby-radius-km: 5
+  max-dispatch-times: 3
+  dispatch-interval-seconds: 30
+  order-timeout-seconds: 300
+
+logging:
+  level:
+    com.daijia: debug

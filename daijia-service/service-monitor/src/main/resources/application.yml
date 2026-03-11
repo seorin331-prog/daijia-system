@@ -1,0 +1,48 @@
+server:
+  port: 8810
+
+spring:
+  application:
+    name: service-monitor
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+      config:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        file-extension: yml
+        import-check:
+          enabled: false
+        shared-configs:
+          - data-id: daijia-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+  data:
+    mongodb:
+      uri: mongodb://${MONGODB_HOST:127.0.0.1}:27017/daijia_mongo
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 8
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: 5672
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
+    virtual-host: /
+
+minio:
+  endpoint: http://${MINIO_HOST:127.0.0.1}:9000
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}  # 改成MinIO默认账号
+  secret-key: ${MINIO_SECRET_KEY:minioadmin}  # 改成MinIO默认密码
+  bucket-name: daijia-monitor                 # 桶名不变，项目会自动创建
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    com.daijia: debug

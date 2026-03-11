@@ -1,0 +1,63 @@
+# 代驾出行系统 - Nacos公共配置
+# 此文件内容需要手动导入到Nacos配置中心
+# Data ID: daijia-common.yml | Group: DEFAULT_GROUP | Namespace: daijia
+
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:3306/daijia_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:1011}
+
+# 微信小程序配置（乘客端）
+wx:
+  miniapp:
+    appid: wx27d9f5ca6f069588
+    secret: 4c987142c898bf2020343d8d76add19f
+  driver-miniapp:
+    appid: YOUR_DRIVER_APPID
+    secret: YOUR_DRIVER_SECRET
+  pay:
+    mch-id: YOUR_MCH_ID
+    mch-serial-no: YOUR_MCH_SERIAL_NO
+    api-v3-key: YOUR_API_V3_KEY
+    appid: YOUR_PAY_APPID
+    notify-url: http://your-domain.com/payment/notify
+    mchid: YOUR_MCH_ID
+
+# 腾讯地图
+tencent:
+  map:
+    key: BKKBZ-H356Q-IU45R-2XG6S-6LAT5-HABNF
+
+# JWT配置
+jwt:
+  secret: daijia-system-secret-key-for-jwt-2024-production
+  expiration: 86400000
+  refresh-expiration: 604800000
+
+# MinIO对象存储
+minio:
+  endpoint: http://${MINIO_HOST:127.0.0.1}:9000
+  access-key: ${MINIO_ACCESS_KEY:daijia}
+  secret-key: ${MINIO_SECRET_KEY:daijia@2024}
+
+# Knife4j
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    com.daijia: debug

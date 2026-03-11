@@ -1,0 +1,30 @@
+# 使用预编译JAR构建（配合宿主机 Maven 编译后使用）
+# 构建示例: docker build --build-arg MODULE_PATH=daijia-gateway -f Dockerfile.prebuilt -t daijia/gateway:latest .
+
+ARG MODULE_PATH=daijia-service/service-auth
+
+FROM eclipse-temurin:17-jre-alpine
+
+ARG MODULE_PATH
+
+# 安装工具并设置时区
+RUN apk add --no-cache curl tzdata && \
+    cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    echo "Asia/Shanghai" > /etc/timezone && \
+    apk del tzdata
+
+WORKDIR /app
+
+COPY ${MODULE_PATH}/target/*.jar app.jar
+
+# JVM 优化参数（适合容器环境）
+ENV JAVA_OPTS="-Xms256m -Xmx512m \
+    -XX:+UseContainerSupport \
+    -XX:MaxRAMPercentage=75.0 \
+    -XX:+UseG1GC \
+    -XX:MaxGCPauseMillis=200 \
+    -Djava.security.egd=file:/dev/./urandom"
+
+EXPOSE 8800-8810
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

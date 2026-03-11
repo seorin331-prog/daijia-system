@@ -1,0 +1,129 @@
+server:
+  port: 8800
+
+spring:
+  application:
+    name: daijia-gateway
+  main:
+    web-application-type: reactive
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusLanguageDriverAutoConfiguration
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        register-enabled: false
+      config:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        file-extension: yml
+        import-check:
+          enabled: false
+    # Spring Cloud Gateway 路由配置（静态路由，不依赖 Nacos 服务注册）
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: "*"
+            allowed-methods: "*"
+            allowed-headers: "*"
+            allow-credentials: false
+      routes:
+        # 认证服务
+        - id: service-auth
+          uri: http://localhost:8801
+          predicates:
+            - Path=/auth/**
+          filters:
+            - StripPrefix=0
+
+        # 乘客服务
+        - id: service-passenger
+          uri: http://localhost:8802
+          predicates:
+            - Path=/passenger/**
+          filters:
+            - StripPrefix=0
+
+        # 司机服务
+        - id: service-driver
+          uri: http://localhost:8804
+          predicates:
+            - Path=/driver/**
+          filters:
+            - StripPrefix=0
+
+        # 订单服务
+        - id: service-order
+          uri: http://localhost:8803
+          predicates:
+            - Path=/order/**
+          filters:
+            - StripPrefix=0
+
+        # 地图服务
+        - id: service-map
+          uri: http://localhost:8805
+          predicates:
+            - Path=/map/**
+          filters:
+            - StripPrefix=0
+
+        # 计费规则服务
+        - id: service-rules
+          uri: http://localhost:8806
+          predicates:
+            - Path=/rules/**
+          filters:
+            - StripPrefix=0
+
+        # 支付服务
+        - id: service-payment
+          uri: http://localhost:8807
+          predicates:
+            - Path=/payment/**
+          filters:
+            - StripPrefix=0
+
+        # 调度服务
+        - id: service-dispatch
+          uri: http://localhost:8808
+          predicates:
+            - Path=/dispatch/**
+          filters:
+            - StripPrefix=0
+
+        # 系统管理服务
+        - id: service-system
+          uri: http://localhost:8809
+          predicates:
+            - Path=/system/**,/sys/**
+          filters:
+            - StripPrefix=0
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+
+# JWT配置
+jwt:
+  secret: daijia-system-secret-key-for-jwt-2024-production
+  expiration: 86400000
+
+# 白名单路径（不需要认证）- 逗号分隔字符串，兼容 @Value List<String> 绑定
+security:
+  whitelist: /auth/passenger/login,/auth/passenger/wx-login,/auth/driver/login,/auth/driver/wx-login,/system/auth/login,/sys/user/login,/payment/notify,/payment/notify/**,/map/**,/actuator/**,/doc.html,/webjars/**,/swagger-resources/**,/v3/api-docs/**
+
+logging:
+  level:
+    com.daijia: debug
+    org.springframework.cloud.gateway: info

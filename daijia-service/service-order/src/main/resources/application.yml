@@ -1,0 +1,82 @@
+server:
+  port: 8803
+
+spring:
+  application:
+    name: service-order
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+      config:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        file-extension: yml
+        import-check:
+          enabled: false
+        shared-configs:
+          - data-id: daijia-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:3306/daijia_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:1011}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 1
+    mongodb:
+      uri: mongodb://${MONGODB_HOST:127.0.0.1}:27017/daijia_mongo
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: 5672
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
+    virtual-host: /
+    listener:
+      simple:
+        acknowledge-mode: manual
+        retry:
+          enabled: true
+          max-attempts: 3
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# Seata 分布式事务配置（AT模式）
+seata:
+  enabled: ${SEATA_ENABLED:false}
+  application-id: service-order
+  tx-service-group: daijia_tx_group
+  service:
+    vgroup-mapping:
+      daijia_tx_group: default
+  registry:
+    type: nacos
+    nacos:
+      server-addr: ${NACOS_HOST:127.0.0.1}:8848
+      namespace: daijia
+      group: SEATA_GROUP
+  config:
+    type: nacos
+    nacos:
+      server-addr: ${NACOS_HOST:127.0.0.1}:8848
+      namespace: daijia
+      group: SEATA_GROUP
+
+knife4j:
+  enable: true
+
+logging:
+  level:
+    com.daijia: debug

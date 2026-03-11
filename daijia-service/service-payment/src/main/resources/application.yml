@@ -1,0 +1,87 @@
+server:
+  port: 8807
+
+spring:
+  application:
+    name: service-payment
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+      config:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        file-extension: yml
+        import-check:
+          enabled: false
+        shared-configs:
+          - data-id: daijia-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:3306/daijia_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:1011}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 5
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: 5672
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
+    virtual-host: /
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+wx:
+  pay:
+    mch-id: ${WX_MCH_ID:YOUR_MCH_ID}
+    mchid: ${WX_MCH_ID:YOUR_MCH_ID}
+    mch-serial-no: ${WX_MCH_SERIAL_NO:YOUR_MCH_SERIAL_NO}
+    api-v3-key: ${WX_API_V3_KEY:YOUR_API_V3_KEY}
+    appid: ${WX_PAY_APPID:YOUR_PAY_APPID}
+    notify-url: ${WX_NOTIFY_URL:http://your-domain.com/payment/notify}
+    private-key-path: classpath:cert/apiclient_key.pem
+
+# Seata 分布式事务配置（AT模式）
+# 注意：需要 Seata Server 运行，生产部署时设置 SEATA_ENABLED=true
+seata:
+  enabled: ${SEATA_ENABLED:false}
+  application-id: service-payment
+  tx-service-group: daijia_tx_group
+  service:
+    vgroup-mapping:
+      daijia_tx_group: default
+  registry:
+    type: nacos
+    nacos:
+      server-addr: ${NACOS_HOST:127.0.0.1}:8848
+      namespace: daijia
+      group: SEATA_GROUP
+  config:
+    type: nacos
+    nacos:
+      server-addr: ${NACOS_HOST:127.0.0.1}:8848
+      namespace: daijia
+      group: SEATA_GROUP
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    com.daijia: debug

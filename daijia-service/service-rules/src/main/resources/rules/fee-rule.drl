@@ -1,0 +1,93 @@
+package com.daijia.rules.fee
+
+import com.daijia.rules.dto.FeeRuleRequestDTO
+import com.daijia.rules.dto.FeeRuleResponseDTO
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+// ============================================================
+// 代驾费用计算规则 (Drools 8.x)
+// ============================================================
+
+// 规则1: 基础起步费（包含3km内）
+rule "基础起步费"
+    salience 100
+    when
+        $req: FeeRuleRequestDTO()
+        $resp: FeeRuleResponseDTO()
+    then
+        $resp.setBaseFee(new BigDecimal("30.00"));
+        System.out.println("规则1[基础起步费]: 30元");
+end
+
+// 规则2: 超出3km里程费（每公里3元）
+rule "超出里程费"
+    salience 90
+    when
+        $req: FeeRuleRequestDTO(actualDistance != null, actualDistance > 3.0)
+        $resp: FeeRuleResponseDTO()
+    then
+        BigDecimal baseDistance = new BigDecimal("3.00");
+        BigDecimal extraDistance = $req.getActualDistance().subtract(baseDistance);
+        BigDecimal distanceFee = extraDistance.multiply(new BigDecimal("3.00"))
+                .setScale(2, RoundingMode.HALF_UP);
+        $resp.setDistanceFee(distanceFee);
+        System.out.println("规则2[里程费]: " + distanceFee + "元, 超出" + extraDistance + "km");
+end
+
+// 规则3: 等候费（超过5分钟，1元/分钟）
+rule "等候费"
+    salience 80
+    when
+        $req: FeeRuleRequestDTO(waitingMinute != null, waitingMinute > 5)
+        $resp: FeeRuleResponseDTO()
+    then
+        long chargeMin = $req.getWaitingMinute() - 5;
+        BigDecimal waitingFee = new BigDecimal(chargeMin)
+                .setScale(2, RoundingMode.HALF_UP);
+        $resp.setWaitingFee(waitingFee);
+        System.out.println("规则3[等候费]: " + waitingFee + "元, 等候" + chargeMin + "分钟");
+end
+
+// 规则4: 远途附加费（超过50km，每公里加0.5元）
+rule "远途附加费"
+    salience 70
+    when
+        $req: FeeRuleRequestDTO(actualDistance != null, actualDistance > 50.0)
+        $resp: FeeRuleResponseDTO()
+    then
+        BigDecimal longThreshold = new BigDecimal("50.00");
+        BigDecimal extraKm = $req.getActualDistance().subtract(longThreshold);
+        BigDecimal longFee = extraKm.multiply(new BigDecimal("0.50"))
+                .setScale(2, RoundingMode.HALF_UP);
+        $resp.setLongDistanceFee(longFee);
+        System.out.println("规则4[远途费]: " + longFee + "元, 远途" + extraKm + "km");
+end
+
+// 规则5: 夜间附加费（23:00-06:00，固定加价5元）
+rule "夜间附加费"
+    salience 60
+    when
+        $req: FeeRuleRequestDTO(startHour != null,
+              (startHour >= 23 || startHour < 6))
+        $resp: FeeRuleResponseDTO()
+    then
+        $resp.setNightFee(new BigDecimal("5.00"));
+        System.out.println("规则5[夜间费]: 5元");
+end
+
+// 规则6: 汇总计算总金额
+rule "汇总总金额"
+    salience 10
+    when
+        $resp: FeeRuleResponseDTO()
+    then
+        BigDecimal total = $resp.getBaseFee()
+                .add($resp.getDistanceFee())
+                .add($resp.getWaitingFee())
+                .add($resp.getLongDistanceFee())
+                .add($resp.getNightFee());
+        $resp.setTotalAmount(total.setScale(2, RoundingMode.HALF_UP));
+        $resp.setPayAmount(total.setScale(2, RoundingMode.HALF_UP));
+        System.out.println("规则6[总金额]: " + $resp.getTotalAmount() + "元");
+end

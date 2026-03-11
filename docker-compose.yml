@@ -1,0 +1,492 @@
+version: '3.8'
+
+# 代驾出行系统 Docker Compose 部署配置
+
+services:
+  # =================== 基础中间件 ===================
+
+  mysql:
+    image: mysql:8.0
+    container_name: daijia-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: daijia@2024
+      MYSQL_DATABASE: daijia_db
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/daijia_db.sql:/docker-entrypoint-initdb.d/01-daijia.sql
+      - ./sql/xxl_job.sql:/docker-entrypoint-initdb.d/02-xxl-job.sql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pdaijia@2024"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - daijia-network
+
+  mongodb:
+    image: mongo:7.0
+    container_name: daijia-mongodb
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: daijia@2024
+      MONGO_INITDB_DATABASE: daijia_mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+      - ./sql/mongodb_init.js:/docker-entrypoint-initdb.d/init.js
+    networks:
+      - daijia-network
+
+  redis:
+    image: redis:7.2
+    container_name: daijia-redis
+    restart: always
+    command: redis-server --requirepass daijia@2024 --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "daijia@2024", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - daijia-network
+
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    container_name: daijia-rabbitmq
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: daijia
+      RABBITMQ_DEFAULT_PASS: daijia@2024
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    networks:
+      - daijia-network
+
+  nacos:
+    image: nacos/nacos-server:v2.3.0
+    container_name: daijia-nacos
+    restart: always
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      NACOS_AUTH_TOKEN: SecretKey012345678901234567890123456789012345678901234567890123456789
+      NACOS_AUTH_IDENTITY_KEY: daijia
+      NACOS_AUTH_IDENTITY_VALUE: daijia@2024
+      SPRING_DATASOURCE_PLATFORM: ""
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8848/nacos/v1/console/health/liveness || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    networks:
+      - daijia-network
+
+
+  minio:
+    image: minio/minio:latest
+    container_name: daijia-minio
+    restart: always
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: daijia
+      MINIO_ROOT_PASSWORD: daijia@2024
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - daijia-network
+
+  xxl-job:
+    image: xuxueli/xxl-job-admin:2.4.1
+    container_name: daijia-xxljob
+    restart: always
+    environment:
+      PARAMS: >
+        --spring.datasource.url=jdbc:mysql://mysql:3306/xxl_job?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai
+        --spring.datasource.username=root
+        --spring.datasource.password=daijia@2024
+        --xxl.job.accessToken=daijia-xxl-job-token
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - daijia-network
+
+  seata-server:
+    image: seataio/seata-server:2.0.0
+    container_name: daijia-seata
+    restart: always
+    environment:
+      SEATA_IP: seata-server
+      SEATA_PORT: 8091
+      STORE_MODE: db
+      SEATA_CONFIG_NAME: file:/root/seata-config/registry
+    ports:
+      - "8091:8091"
+      - "7091:7091"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    networks:
+      - daijia-network
+
+  # =================== 微服务（统一使用根 Dockerfile + MODULE_PATH 构建参数）===================
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-gateway
+    image: daijia/gateway:latest
+    container_name: daijia-gateway
+    restart: always
+    ports:
+      - "8800:8800"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+      - SPRING_MAIN_WEB_APPLICATION_TYPE=reactive
+      - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusLanguageDriverAutoConfiguration
+    networks:
+      - daijia-network
+
+  service-auth:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-auth
+    image: daijia/service-auth:latest
+    container_name: daijia-service-auth
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - MYSQL_HOST=mysql
+      - MYSQL_PASSWORD=daijia@2024
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+    networks:
+      - daijia-network
+
+  service-driver:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-driver
+    image: daijia/service-driver:latest
+    container_name: daijia-service-driver
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - MYSQL_HOST=mysql
+      - MYSQL_PASSWORD=daijia@2024
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - MINIO_HOST=minio
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_USER=daijia
+      - RABBITMQ_PASS=daijia@2024
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+    networks:
+      - daijia-network
+
+  service-passenger:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-passenger
+    image: daijia/service-passenger:latest
+    container_name: daijia-service-passenger
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - MYSQL_HOST=mysql
+      - MYSQL_PASSWORD=daijia@2024
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+    networks:
+      - daijia-network
+
+  service-order:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-order
+    image: daijia/service-order:latest
+    container_name: daijia-service-order
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - MYSQL_HOST=mysql
+      - MYSQL_PASSWORD=daijia@2024
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_USER=daijia
+      - RABBITMQ_PASS=daijia@2024
+      - MONGODB_HOST=mongodb
+      - SPRING_DATA_MONGODB_URI=mongodb://root:daijia%402024@mongodb:27017/daijia_mongo?authSource=admin
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+    networks:
+      - daijia-network
+
+  service-map:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-map
+    image: daijia/service-map:latest
+    container_name: daijia-service-map
+    restart: always
+    depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+      - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusLanguageDriverAutoConfiguration
+    networks:
+      - daijia-network
+
+  service-rules:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-rules
+    image: daijia/service-rules:latest
+    container_name: daijia-service-rules
+    restart: always
+    depends_on:
+      nacos:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+      - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusLanguageDriverAutoConfiguration
+    networks:
+      - daijia-network
+
+  service-payment:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-payment
+    image: daijia/service-payment:latest
+    container_name: daijia-service-payment
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - MYSQL_HOST=mysql
+      - MYSQL_PASSWORD=daijia@2024
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_USER=daijia
+      - RABBITMQ_PASS=daijia@2024
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+      - SEATA_ENABLED=false
+    networks:
+      - daijia-network
+
+  service-dispatch:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-dispatch
+    image: daijia/service-dispatch:latest
+    container_name: daijia-service-dispatch
+    restart: always
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+      xxl-job:
+        condition: service_started
+    environment:
+      - NACOS_HOST=nacos
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_USER=daijia
+      - RABBITMQ_PASS=daijia@2024
+      - XXL_JOB_ADMIN=http://xxl-job:8080/xxl-job-admin
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+      - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusLanguageDriverAutoConfiguration
+    networks:
+      - daijia-network
+
+  service-system:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-system
+    image: daijia/service-system:latest
+    container_name: daijia-service-system
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - MYSQL_HOST=mysql
+      - MYSQL_PASSWORD=daijia@2024
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+    networks:
+      - daijia-network
+
+  service-monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        MODULE_PATH: daijia-service/service-monitor
+    image: daijia/service-monitor:latest
+    container_name: daijia-service-monitor
+    restart: always
+    depends_on:
+      mongodb:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    environment:
+      - NACOS_HOST=nacos
+      - MONGODB_HOST=mongodb
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=daijia@2024
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_USER=daijia
+      - RABBITMQ_PASS=daijia@2024
+      - MINIO_HOST=minio
+      - SPRING_CLOUD_NACOS_CONFIG_IMPORT_CHECK_ENABLED=false
+      - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration,com.baomidou.mybatisplus.autoconfigure.MybatisPlusLanguageDriverAutoConfiguration
+    networks:
+      - daijia-network
+
+  # =================== 前端 ===================
+
+  admin-frontend:
+    build:
+      context: ./frontend/daijia-admin
+      dockerfile: Dockerfile
+    image: daijia/admin-frontend:latest
+    container_name: daijia-admin
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - gateway
+    networks:
+      - daijia-network
+
+networks:
+  daijia-network:
+    driver: bridge
+
+volumes:
+  mysql-data:
+  mongodb-data:
+  redis-data:
+  rabbitmq-data:
+  minio-data:

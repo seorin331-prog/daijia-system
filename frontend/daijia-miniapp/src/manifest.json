@@ -1,0 +1,67 @@
+{
+  "name": "代驾出行",
+  "appid": "__UNI__DAIJIA",
+  "description": "专业代驾服务，安全出行首选",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "wx27d9f5ca6f069588",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "enhance": true,
+      "postcss": true,
+      "minifiedCode": true
+    },
+    "usingComponents": true,
+    "permission": {
+      "scope.userLocation": {
+        "desc": "您的位置信息将用于为您提供附近代驾服务"
+      }
+    },
+    "requiredPrivateInfos": ["getLocation", "chooseLocation"]
+  },
+  "mp-weixin-driver": {
+    "appid": "YOUR_DRIVER_APPID",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "enhance": true,
+      "postcss": true
+    },
+    "usingComponents": true,
+    "permission": {
+      "scope.userLocation": {
+        "desc": "司机端需要持续获取位置以提供接单服务"
+      }
+    }
+  },
+  "h5": {
+    "title": "代驾出行",
+    "router": {
+      "mode": "history",
+      "base": "/"
+    },
+    "sdkConfigs": {
+      "maps": {
+        "qqmap": {
+          "key": "BKKBZ-H356Q-IU45R-2XG6S-6LAT5-HABNF"
+        }
+      }
+    },
+    "devServer": {
+      "port": 3001,
+      "disableHostCheck": true,
+      "proxy": {
+        "/api": {
+          "target": "http://localhost:8800",
+          "changeOrigin": true,
+          "pathRewrite": {
+            "^/api": ""
+          }
+        }
+      }
+    }
+  }
+}

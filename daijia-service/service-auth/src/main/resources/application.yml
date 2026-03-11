@@ -1,0 +1,67 @@
+server:
+  port: 8801
+
+spring:
+  application:
+    name: service-auth
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+      config:
+        server-addr: ${NACOS_HOST:127.0.0.1}:8848
+        namespace: daijia
+        file-extension: yml
+        import-check:
+          enabled: false
+        shared-configs:
+          - data-id: daijia-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:3306/daijia_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:1011}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 0
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+wx:
+  miniapp:
+    appid: ${WX_MINIAPP_APPID:wx27d9f5ca6f069588}
+    secret: ${WX_MINIAPP_SECRET:4c987142c898bf2020343d8d76add19f}
+  driver-miniapp:
+    appid: ${WX_DRIVER_APPID:YOUR_DRIVER_APPID}
+    secret: ${WX_DRIVER_SECRET:YOUR_DRIVER_SECRET}
+
+jwt:
+  secret: daijia-system-secret-key-for-jwt-2024-production
+  expiration: 86400000
+  refresh-expiration: 604800000
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    com.daijia: debug

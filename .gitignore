@@ -1,0 +1,26 @@
+# Maven 编译产物
+**/target/
+
+# 日志
+logs/
+*.log
+
+# IDE
+.idea/
+**/*.iml
+.vscode/
+
+# Node / 前端依赖和构建产物
+**/node_modules/
+**/dist/
+
+# MinIO 本地数据
+data/
+
+# Windows
+Thumbs.db
+desktop.ini
+Desktop.ini
+
+# 本地凭证（不提交到远程）
+# application-local.yml
